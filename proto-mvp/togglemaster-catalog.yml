@@ -1,0 +1,61 @@
+# =============================================================================
+# ToggleMaster Observability Catalog (Auto-Discovery Manifest)
+# Este arquivo pode ficar público no repositório GitHub para que o Dashboard
+# descubra automaticamente os 5 microsserviços, suas linguagens e dependências,
+# pré-cadastrando as Categorias de Incidentes e Tratativas de Self-Healing!
+# =============================================================================
+version: "1.0"
+project: "ToggleMaster FIAP Tech Challenge"
+environment_support: ["on-premises", "aws-eks"]
+otel_collector_protocol: "otlp-http"
+
+services:
+  - name: auth-service
+    language: Python 3.11 (FastAPI)
+    dependencies: [PostgreSQL]
+    default_categories:
+      - name: "Esgotamento de Pool SQLAlchemy (QueuePool Overflow)"
+        signature: "SQLAlchemyQueuePoolOverflow"
+        recurrence: "Ocorreu Ontem e Repetiu Hoje (>= 2x)"
+        self_healing: "recycle-pool.yml"
+        create_ticket: false
+
+  - name: flag-service
+    language: Python 3.11 (FastAPI)
+    dependencies: [PostgreSQL, Redis]
+    default_categories:
+      - name: "Falha de Migração / Schema DDL Incompatível"
+        signature: "PostgresMigrationError_DDL"
+        recurrence: "Ação Imediata na 1ª Ocorrência"
+        self_healing: "none"
+        create_ticket: true
+
+  - name: targeting-service
+    language: Go 1.22 (Golang)
+    dependencies: [PostgreSQL, Redis]
+    default_categories:
+      - name: "Vazamento de Goroutines / Saturação Redis"
+        signature: "GoRoutineLeak_RedisTimeout"
+        recurrence: "Ocorreu Ontem e Repetiu Hoje (>= 2x)"
+        self_healing: "restart-workload.yml"
+        create_ticket: false
+
+  - name: evaluation-service
+    language: Go 1.22 / Node.js
+    dependencies: [Redis Cluster]
+    default_categories:
+      - name: "Sobrecarga de Requisições (RPS > 200)"
+        signature: "HighTrafficRate_RPS_200"
+        recurrence: "Ocorreu Ontem e Repetiu Hoje (>= 2x)"
+        self_healing: "scale-service.yml"
+        create_ticket: false
+
+  - name: analytics-service
+    language: Python 3.11 Worker
+    dependencies: [AWS SQS, DynamoDB]
+    default_categories:
+      - name: "Atraso na Fila SQS (Consumer Lag) / Memory Leak"
+        signature: "SQSConsumerLag_WorkerOOM"
+        recurrence: "Repetiu >= 3x nas últimas 24h"
+        self_healing: "scale-service.yml"
+        create_ticket: false

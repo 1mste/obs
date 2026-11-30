@@ -1,0 +1,10 @@
+id,name,category,endpoint,status,health_status,last_sync,details
+1,Prometheus Engine,Métricas,http://localhost:9090,ativo,Saudável,Agora,Scrape interval: 15s | Targets: 4
+2,Grafana Loki,Logs,http://localhost:3100,ativo,Saudável,Agora,Ingestão Promtail ativa
+3,OpenTelemetry Collector,Traces (APM),http://localhost:4318,ativo,Saudável,Agora,OTLP gRPC/HTTP ativado
+4,Datadog Agent,APM & Sintéticos,https://api.datadoghq.com,ativo,Saudável,Agora,Monitors & Sintéticos sincronizados
+5,n8n Automation Hub,Webhooks & Router,http://localhost:5678/webhook/alerts,ativo,Saudável,Agora,Hub ativo para Teams/Telegram/GLPI
+6,GLPI Helpdesk API,ITSM / Tickets,http://localhost/glpi/apirest.php,ativo,Saudável,Agora,Perfil API: Technician | REST v1
+7,GitHub Actions,Self-Healing CI/CD,https://api.github.com/repos/org/repo,ativo,Saudável,Agora,Workflow Dispatch habilitado
+8,Microsoft Teams,Notificações,https://outlook.office.com/webhook/...,ativo,Conectado,Agora,Canal #noc-incidentes
+9,Telegram Bot,Notificações,https://api.telegram.org/bot...,ativo,Conectado,Agora,Canal @NocAlertasBot (Chat ID -100...)

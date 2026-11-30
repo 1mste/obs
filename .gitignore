@@ -1,0 +1,79 @@
+# =============================================================================
+# .gitignore - ToggleMaster Observability & Self-Healing Platform
+# =============================================================================
+
+# Dependências Node.js / Frontend (React + Vite)
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+iniciar-dashboard.bat
+pnpm-debug.log*
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+.pytest_cache/
+
+# Go / Microsserviços
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+vendor/
+
+# Variáveis de Ambiente, Credenciais e Segredos (NUNCA versionar)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+kubeconfig*
+.kube/
+aws-credentials*
+*secret*
+!DOCUMENTACAO_*.md
+!REGRAS_DE_NEGOCIO_*.md
+
+# Terraform & Infraestrutura
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Cache Temporário de Clonagem Git / Runtime
+togglemaster-git-cache/
+tmp/
+temp/
+*.log
+
+# IDEs e Sistema Operacional
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini

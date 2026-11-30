@@ -1,0 +1,66 @@
+# =============================================================================
+# OpenTelemetry Collector Configuration — Arquitetura 100% Agnóstica (Zero Lock-in)
+# - Os 5 microsserviços (auth, flag, targeting, evaluation, analytics) conhecem
+#   APENAS OpenTelemetry (OTLP + W3C TraceContext). Nenhum SDK do Datadog é usado!
+# - Para usar o Datadog for Education (requisito Tech Challenge), o exporter
+#   "datadog" fica ativo no pipeline abaixo.
+# - Para rodar 100% Open-Source no futuro, basta remover "datadog" da lista
+#   de exporters sem alterar uma única linha de código dos microsserviços!
+# =============================================================================
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    timeout: 5s
+    send_batch_size: 1000
+  resource:
+    attributes:
+      - key: deployment.environment
+        value: ${env:DEPLOY_ENV}
+        action: upsert
+
+exporters:
+  # ---------------------------------------------------------------------------
+  # 1. STACK 100% OPEN-SOURCE (Núcleo Permanente do Nosso Dashboard)
+  # ---------------------------------------------------------------------------
+  prometheus:
+    endpoint: "0.0.0.0:8889"
+  loki:
+    endpoint: "http://loki:3100/loki/api/v1/push"
+  otlp/tempo:
+    endpoint: "http://tempo:4317"
+    tls:
+      insecure: true
+
+  # ---------------------------------------------------------------------------
+  # 2. EXPORTER OPCIONAL: DATADOG FOR EDUCATION (Plug & Play via OTel)
+  # ---------------------------------------------------------------------------
+  datadog:
+    api:
+      site: ${env:DD_SITE}       # Ex: datadoghq.com ou us5.datadoghq.com (Student Pack)
+      key: ${env:DD_API_KEY}     # Chave da conta Datadog for Education
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch, resource]
+      # Para ficar 100% Open Source, remova "datadog" abaixo:
+      exporters: [otlp/tempo, datadog]
+
+    metrics:
+      receivers: [otlp]
+      processors: [batch, resource]
+      exporters: [prometheus, datadog]
+
+    logs:
+      receivers: [otlp]
+      processors: [batch, resource]
+      exporters: [loki, datadog]

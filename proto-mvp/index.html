@@ -1,0 +1,2141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ToggleMaster MVP — Observabilidade Inteligente K8s, OTel & n8n</title>
+  
+  <!-- Fonte Geist / Inter para fidelidade visual 1:1 com o frontend -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --action: #6d4a9e;
+      --action-hover: #5d3e88;
+      --action-gradient-from: #7c5aa0;
+      --action-gradient-to: #4c2f7a;
+      --background: #f3f4fb;
+      --foreground: #18181b;
+      --card: #ffffff;
+      --card-foreground: #18181b;
+      --primary: var(--action);
+      --primary-foreground: #ffffff;
+      --secondary: #f4f4f5;
+      --secondary-foreground: #18181b;
+      --muted: #f4f4f5;
+      --muted-foreground: #52525b;
+      --destructive: #dc2626;
+      --destructive-foreground: #ffffff;
+      --border: #e4e4e7;
+      --radius: 0.5rem;
+      --sidebar: #ffffff;
+      --terminal-bg: #1c1032;
+      --terminal-border: rgba(109, 74, 158, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+      font-family: 'Geist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    code, pre { font-family: 'JetBrains Mono', monospace; }
+
+    /* --- TELA DE LOGIN COM SELEÇÃO DE AMBIENTE (ON-PREMISES vs CLOUD) --- */
+    #login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      background-color: var(--background);
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 540px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
+    }
+
+    .login-header {
+      padding: 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      background: #fafafa;
+    }
+
+    .login-body {
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+    }
+
+    .env-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .env-option {
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: white;
+      transition: all 0.15s ease;
+    }
+
+    .env-option:hover { border-color: #c4b5fd; }
+
+    .env-option.selected {
+      border-color: var(--action);
+      background: #f5f3ff;
+      box-shadow: 0 0 0 2px rgba(109, 74, 158, 0.15);
+    }
+
+    .env-option.disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      background: #f4f4f5;
+    }
+
+    .cloud-box {
+      background: #fafafa;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      display: none;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .aws-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .aws-fields .full-width { grid-column: span 2; }
+
+    /* LAYOUT PRINCIPAL */
+    #app-container {
+      display: none;
+      min-height: 100vh;
+    }
+
+    /* SIDEBAR */
+    aside.sidebar {
+      width: 255px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    body.tv-mode aside.sidebar { display: none !important; }
+
+    .sidebar-header {
+      padding: 1.15rem 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      background: linear-gradient(135deg, var(--action-gradient-from), var(--action-gradient-to));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--foreground);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge-mvp {
+      background: #fef3c7;
+      color: #b45309;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .sidebar-nav {
+      padding: 1rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      flex: 1;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.625rem 0.875rem;
+      border-radius: 6px;
+      background: transparent;
+      border: none;
+      color: var(--muted-foreground);
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .nav-btn-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .nav-btn:hover {
+      background: var(--secondary);
+      color: var(--foreground);
+    }
+
+    .nav-btn.active {
+      background: var(--action);
+      color: white;
+    }
+
+    .sidebar-footer {
+      padding: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.75rem;
+      color: var(--muted-foreground);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* MAIN CONTENT */
+    main.main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* TOP BAR */
+    header.topbar {
+      height: 54px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1.25rem;
+    }
+
+    body.tv-mode header.topbar { display: none !important; }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .topbar-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    /* BANNER TV MODE */
+    #tv-banner {
+      display: none;
+      background: #181126;
+      border-bottom: 2px solid var(--action);
+      color: white;
+      padding: 0.65rem 1.25rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    body.tv-mode #tv-banner { display: flex !important; }
+
+    .tv-pulse-dot {
+      width: 10px;
+      height: 10px;
+      background-color: #22c55e;
+      border-radius: 50%;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.2); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    /* ALERTA DE APRENDIZADO */
+    .learning-alert-banner {
+      background: #fffbeb;
+      border: 1.5px solid #f59e0b;
+      border-radius: var(--radius);
+      padding: 0.75rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      box-shadow: 0 2px 6px rgba(245, 158, 11, 0.12);
+    }
+
+    /* CONTENT BODY */
+    .view-container {
+      padding: 1.15rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      flex: 1;
+    }
+
+    /* CARDS */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 0.7rem 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--foreground);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .card-body { padding: 1rem; }
+
+    /* BOTÕES */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.45rem 0.8rem;
+      font-size: 0.82rem;
+      font-weight: 500;
+      border-radius: 6px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+
+    .btn-primary { background: var(--action); color: white; }
+    .btn-primary:hover { background: var(--action-hover); }
+
+    .btn-secondary {
+      background: white;
+      border-color: var(--border);
+      color: var(--foreground);
+    }
+    .btn-secondary:hover { background: var(--secondary); }
+
+    .btn-warning { background: #d97706; color: white; }
+    .btn-warning:hover { background: #b45309; }
+
+    .btn-icon-sm {
+      padding: 4px 6px;
+      font-size: 0.72rem;
+      border-radius: 4px;
+    }
+
+    /* BADGES */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    .badge-success { background: #dcfce7; color: #15803d; }
+    .badge-warning { background: #fef3c7; color: #b45309; }
+    .badge-danger { background: #fee2e2; color: #b91c1c; }
+    .badge-purple { background: #f3e8ff; color: #7e22ce; }
+    .badge-blue { background: #e0f2fe; color: #0369a1; }
+    .badge-gray { background: #f4f4f5; color: #52525b; }
+
+    /* GRID DE MÉTRICAS COMPACTO */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.85rem;
+    }
+
+    .metric-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.85rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .metric-label {
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--muted-foreground);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .metric-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    /* COLUNAS */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .triple-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 1rem;
+    }
+
+    @media (max-width: 1024px) {
+      .split-grid, .triple-grid, .metrics-grid { grid-template-columns: 1fr; }
+    }
+
+    /* TABELAS PADRAO E ULTRA-COMPACTA (PARA OS 5 MICROSSERVIÇOS) */
+    .custom-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.81rem;
+      text-align: left;
+    }
+
+    .custom-table th {
+      padding: 0.6rem 0.85rem;
+      background: #fafafa;
+      color: var(--muted-foreground);
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .custom-table td {
+      padding: 0.6rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--foreground);
+    }
+
+    /* TABELA ULTRA COMPACTA PARA DIMINUIR O CARD DOS 5 MICROSSERVIÇOS AO MÁXIMO */
+    .compact-ms-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+      text-align: left;
+    }
+
+    .compact-ms-table th {
+      padding: 0.32rem 0.65rem;
+      background: #fafafa;
+      color: var(--muted-foreground);
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+    }
+
+    .compact-ms-table td {
+      padding: 0.3rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--foreground);
+      line-height: 1.15;
+    }
+
+    .compact-ms-table tr:last-child td { border-bottom: none; }
+    .compact-ms-table tr:hover td { background-color: #fafafa; }
+
+    /* TERMINAL DE LOGS ROXO ESCURO AUMENTADO */
+    .terminal-box {
+      background: var(--terminal-bg);
+      border: 1px solid var(--terminal-border);
+      border-radius: var(--radius);
+      padding: 0.9rem 1.1rem;
+      color: #e2e8f0;
+      font-size: 0.8rem;
+      height: 340px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    /* GRID ASSIMÉTRICO PARA DEIXAR 5 MICROSSERVIÇOS COMPACTO E O LOG OTLP BEM MAIOR */
+    .bottom-otel-grid {
+      display: grid;
+      grid-template-columns: 0.75fr 1.25fr;
+      gap: 1rem;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .bottom-otel-grid { grid-template-columns: 1fr; }
+    }
+
+    .log-line { display: flex; gap: 0.5rem; line-height: 1.3; }
+    .log-time { color: #94a3b8; flex-shrink: 0; }
+    .log-tag-info { color: #38bdf8; font-weight: 600; flex-shrink: 0; }
+    .log-tag-warn { color: #fbbf24; font-weight: 600; flex-shrink: 0; }
+    .log-tag-error { color: #f87171; font-weight: 600; flex-shrink: 0; }
+    .log-msg { color: #f1f5f9; word-break: break-word; }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 1rem;
+    }
+
+    .modal-content {
+      background: var(--card);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      width: 100%;
+      max-width: 650px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+      overflow: hidden;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .form-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--foreground);
+    }
+
+    .form-input, .form-select {
+      width: 100%;
+      padding: 0.5rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.82rem;
+      outline: none;
+      font-family: inherit;
+    }
+
+    .form-input:focus, .form-select:focus {
+      border-color: var(--action);
+      box-shadow: 0 0 0 2px rgba(109, 74, 158, 0.2);
+    }
+
+    /* OMNICHANNEL CHAT BUBBLES */
+    .channel-box {
+      border-radius: 6px;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .channel-box.teams { background: #f5f5fc; border-color: #d1d5db; }
+    .channel-box.glpi { background: #fffbeb; border-color: #fde68a; }
+    .channel-box.gha { background: #f0fdf4; border-color: #bbf7d0; }
+
+    .channel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 0.74rem;
+    }
+
+    .trace-waterfall {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 0.75rem;
+      background: #fafafa;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .trace-bar {
+      display: flex;
+      align-items: center;
+      height: 26px;
+      background: #e2e8f0;
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .trace-fill {
+      height: 100%;
+      background: var(--action);
+      color: white;
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+
+    .toggle-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 0.9rem;
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ======================================================================= -->
+  <!-- TELA DE LOGIN COM SELETOR DE AMBIENTE (ON-PREMISES vs CLOUD AWS/AZURE)   -->
+  <!-- ======================================================================= -->
+  <div id="login-screen">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="brand-icon">
+          <i data-lucide="activity" style="width: 20px; height: 20px;"></i>
+        </div>
+        <div>
+          <div class="brand-title" style="font-size: 1.05rem;">
+            ToggleMaster Observability <span class="badge-mvp">K8s + OTel</span>
+          </div>
+          <div style="font-size: 0.78rem; color: var(--muted-foreground);">
+            Autenticação e Conexão de Infraestrutura (5 Microsserviços, GitOps & CI/CD)
+          </div>
+        </div>
+      </div>
+
+      <div class="login-body">
+        <div class="aws-fields">
+          <div class="form-group">
+            <label class="form-label">Usuário</label>
+            <input type="text" id="login-user" class="form-input" value="admin">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Senha</label>
+            <input type="password" id="login-pass" class="form-input" value="admin123">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Selecione o Ambiente de Monitoramento (Kubernetes)</label>
+          <div class="env-selector">
+            <div class="env-option selected" id="opt-onprem" onclick="selectEnvType('onprem')">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <strong style="font-size: 0.85rem;">On-Premises</strong>
+                <i data-lucide="server" style="width: 16px; height: 16px; color: var(--action);"></i>
+              </div>
+              <span style="font-size: 0.74rem; color: var(--muted-foreground);">
+                Cluster K8s Local / Bare Metal via OTel Collector
+              </span>
+            </div>
+
+            <div class="env-option" id="opt-cloud" onclick="selectEnvType('cloud')">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <strong style="font-size: 0.85rem;">Cloud Provider</strong>
+                <i data-lucide="cloud" style="width: 16px; height: 16px; color: var(--action);"></i>
+              </div>
+              <span style="font-size: 0.74rem; color: var(--muted-foreground);">
+                Infraestrutura Gerenciada (AWS EKS / Azure AKS)
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CONFIGURAÇÃO ON-PREMISES -->
+        <div id="onprem-config-box" class="cloud-box" style="display: flex;">
+          <div style="font-size: 0.78rem; font-weight: 600; color: var(--action); display: flex; align-items: center; gap: 6px;">
+            <i data-lucide="radio" style="width: 14px; height: 14px;"></i>
+            Conexão Direta com OpenTelemetry Collector (On-Premises)
+          </div>
+          <div class="aws-fields">
+            <div class="form-group">
+              <label class="form-label">Cluster K8s Context</label>
+              <input type="text" id="onprem-cluster" class="form-input" value="k8s-onprem-homelab">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Endpoint OTel Collector (OTLP)</label>
+              <input type="text" id="onprem-otel" class="form-input" value="http://otel-collector.local:4318">
+            </div>
+          </div>
+        </div>
+
+        <!-- CONFIGURAÇÃO CLOUD (AWS ATIVO / AZURE INATIVO) -->
+        <div id="cloud-config-box" class="cloud-box">
+          <div class="form-group">
+            <label class="form-label">Provedor de Nuvem</label>
+            <div class="env-selector">
+              <div class="env-option selected" id="opt-aws">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <strong style="font-size: 0.85rem;">Amazon Web Services (AWS)</strong>
+                  <span class="badge badge-success">Ativo</span>
+                </div>
+                <span style="font-size: 0.72rem; color: var(--muted-foreground);">Amazon EKS + AWS OTel (ADOT)</span>
+              </div>
+
+              <div class="env-option disabled" title="Disponível em versões futuras">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <strong style="font-size: 0.85rem;">Microsoft Azure</strong>
+                  <span class="badge badge-gray">Em Breve</span>
+                </div>
+                <span style="font-size: 0.72rem; color: var(--muted-foreground);">Azure AKS (Inativo no MVP)</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="font-size: 0.78rem; font-weight: 600; color: var(--action); margin-top: 4px;">
+            Parâmetros de Integração AWS EKS & OpenTelemetry (OTLP):
+          </div>
+          <div class="aws-fields">
+            <div class="form-group">
+              <label class="form-label">AWS Region</label>
+              <select id="aws-region" class="form-select">
+                <option value="us-east-1">us-east-1 (N. Virginia)</option>
+                <option value="sa-east-1" selected>sa-east-1 (São Paulo)</option>
+                <option value="us-west-2">us-west-2 (Oregon)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nome do Cluster EKS (5 Microsserviços)</label>
+              <input type="text" id="aws-eks-cluster" class="form-input" value="togglemaster-eks-prod">
+            </div>
+            <div class="form-group">
+              <label class="form-label">AWS Access Key ID / IAM Role</label>
+              <input type="text" id="aws-access-key" class="form-input" value="AKIAIOSFODNN7EXAMPLE">
+            </div>
+            <div class="form-group">
+              <label class="form-label">AWS Secret Access Key</label>
+              <input type="password" id="aws-secret-key" class="form-input" value="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY">
+            </div>
+            <div class="form-group full-width">
+              <label class="form-label">Endpoint AWS OpenTelemetry Collector (OTLP Ingress / ADOT)</label>
+              <input type="text" id="aws-otel-endpoint" class="form-input" value="https://otlp.togglemaster.sa-east-1.amazonaws.com:4318">
+            </div>
+            <div class="form-group full-width">
+              <label class="form-label">Repositório GitOps (ArgoCD / GitHub Actions CI-CD)</label>
+              <input type="text" id="aws-gitops-repo" class="form-input" value="https://github.com/org/togglemaster-k8s-gitops.git">
+            </div>
+          </div>
+        </div>
+
+        <!-- PLUG-IN OPCIONAL: DATADOG FOR EDUCATION (100% DESACOPLADO VIA OTEL EXPORTER) -->
+        <div style="background: #faf5ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.65rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <div>
+              <div style="font-size: 0.82rem; font-weight: 700; color: var(--action); display: flex; align-items: center; gap: 6px;">
+                <i data-lucide="plug" style="width: 14px; height: 14px;"></i>
+                Exporter Opcional: Datadog for Education (Zero Vendor Lock-in)
+              </div>
+              <div style="font-size: 0.72rem; color: var(--muted-foreground);">
+                Os 5 microsserviços usam apenas OpenTelemetry puro. O OTel Collector exporta p/ Datadog só se ativo:
+              </div>
+            </div>
+            <select id="login-dd-toggle" class="form-select" style="width: 185px; font-weight: 600;" onchange="toggleLoginDatadogFields()">
+              <option value="true" selected>ATIVO (Tech Challenge)</option>
+              <option value="false">OFF (100% Open-Source)</option>
+            </select>
+          </div>
+
+          <div class="aws-fields" id="login-dd-fields">
+            <div class="form-group">
+              <label class="form-label">Datadog Site (Student / Education)</label>
+              <select id="login-dd-site" class="form-select">
+                <option value="datadoghq.com" selected>datadoghq.com (US1)</option>
+                <option value="us5.datadoghq.com">us5.datadoghq.com (US5 - Education)</option>
+                <option value="datadoghq.eu">datadoghq.eu (EU)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">DD_API_KEY (No OTel Collector)</label>
+              <input type="password" id="login-dd-key" class="form-input" value="dd-edu-api-key-9988776655">
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" style="width: 100%; padding: 0.65rem; font-size: 0.9rem;" onclick="handleLogin()">
+          <i data-lucide="log-in" style="width: 16px; height: 16px;"></i>
+          <span>Conectar ao Ambiente & Iniciar Dashboard</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- APLICAÇÃO PRINCIPAL (MENUS 1 A 4 CONFORME SOLICITADO)                   -->
+  <!-- ======================================================================= -->
+  <div id="app-container">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-icon">
+          <i data-lucide="activity" style="width: 18px; height: 18px;"></i>
+        </div>
+        <div>
+          <div class="brand-title">ToggleMaster <span class="badge-mvp">MVP</span></div>
+          <div style="font-size: 0.72rem; color: var(--muted-foreground);">Observabilidade & Resposta</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <!-- 1) Home: Dashboard -->
+        <button class="nav-btn active" onclick="switchTab('dashboard')" id="nav-dashboard">
+          <div class="nav-btn-left">
+            <i data-lucide="layout-dashboard" style="width: 16px; height: 16px;"></i>
+            <span>Dashboard</span>
+          </div>
+        </button>
+
+        <!-- 2) Categorias de incidente -->
+        <button class="nav-btn" onclick="switchTab('categories')" id="nav-categories">
+          <div class="nav-btn-left">
+            <i data-lucide="book-open-check" style="width: 16px; height: 16px;"></i>
+            <span>Categorias de Incidente</span>
+          </div>
+          <span class="badge badge-warning" id="pending-cat-badge" style="display: none;">!</span>
+        </button>
+
+        <!-- 3) Análises (Renomeado de Análise de Ontem vs Hoje) -->
+        <button class="nav-btn" onclick="switchTab('correlation')" id="nav-correlation">
+          <div class="nav-btn-left">
+            <i data-lucide="history" style="width: 16px; height: 16px;"></i>
+            <span>Análises</span>
+          </div>
+        </button>
+
+        <!-- 4) Receptor n8n -->
+        <button class="nav-btn" onclick="switchTab('pipeline')" id="nav-pipeline">
+          <div class="nav-btn-left">
+            <i data-lucide="workflow" style="width: 16px; height: 16px;"></i>
+            <span>Receptor n8n</span>
+          </div>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div><strong>Ambiente:</strong> <span id="sidebar-env-name">On-Premises K8s</span></div>
+        <div><strong>Coleta Central:</strong> <span style="color: var(--action); font-weight: 600;">OpenTelemetry (OTLP)</span></div>
+        <div style="color: #10b981;">● 5 Microsserviços Ativos</div>
+        <button class="btn btn-secondary" style="margin-top: 6px; width: 100%; font-size: 0.73rem; padding: 4px;" onclick="logoutEnv()">
+          <i data-lucide="repeat" style="width: 12px; height: 12px;"></i> Trocar Ambiente (Cloud/On-Prem)
+        </button>
+      </div>
+    </aside>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="main-content">
+      
+      <!-- TOP BAR -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-title" id="page-title">Dashboard</div>
+          <span class="badge badge-purple" id="env-badge-top">On-Premises | OTel Collector</span>
+          <button class="btn btn-secondary" id="top-dd-exporter-btn" style="padding: 3px 9px; font-size: 0.72rem; border-color: #c4b5fd; background: #faf5ff; color: #6d28d9;" onclick="toggleRuntimeDatadogExporter()" title="Clique para ligar/desligar o Datadog Exporter no OpenTelemetry Collector sem tocar nos 5 microsserviços!">
+            <i data-lucide="plug-zap" style="width: 13px; height: 13px;"></i>
+            <span id="top-dd-exporter-label">OTel ➔ Datadog Edu: ON (Plug & Play)</span>
+          </button>
+        </div>
+
+        <div class="topbar-right">
+          <button class="btn btn-secondary" onclick="openThresholdModal()">
+            <i data-lucide="sliders" style="width: 14px; height: 14px;"></i>
+            <span>Limiares Saudáveis</span>
+          </button>
+          
+          <button class="btn btn-primary" onclick="toggleTvMode()">
+            <i data-lucide="tv" style="width: 14px; height: 14px;"></i>
+            <span>Modo TV (NOC)</span>
+          </button>
+
+          <button class="btn btn-secondary" style="border-color: #dc2626; color: #dc2626;" onclick="openSimulatorModal()">
+            <i data-lucide="zap" style="width: 14px; height: 14px;"></i>
+            <span>Simular Incidente</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- BANNER EXCLUSIVO DO MODO TV -->
+      <div id="tv-banner">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div class="tv-pulse-dot"></div>
+          <strong style="letter-spacing: 0.5px;" id="tv-env-label">PAINEL NOC — KUBERNETES + OPENTELEMETRY</strong>
+          <span style="opacity: 0.7; font-size: 0.85rem;" id="tv-clock">--:--:--</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px;">
+          <span id="tv-alert-ticker" style="color: #fca5a5; font-size: 0.85rem; font-weight: 500;">
+            <i data-lucide="check-circle" style="width: 14px; height: 14px; display: inline; vertical-align: middle; color: #4ade80;"></i>
+            Stream OTel ativo. 5 microsserviços monitorados.
+          </span>
+          <button class="btn btn-secondary" style="background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2); color: white; padding: 4px 10px; font-size: 0.75rem;" onclick="toggleTvMode()">
+            Sair (ESC)
+          </button>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- 1) HOME: DASHBOARD                                                -->
+      <!-- ================================================================= -->
+      <div class="view-container" id="view-dashboard">
+
+        <!-- BANNER DE APRENDIZADO: INCIDENTE INÉDITO SEM CATEGORIA -->
+        <div id="unmapped-incident-banner" class="learning-alert-banner" style="display: none;">
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <div style="background: #f59e0b; color: white; width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <i data-lucide="alert-octagon" style="width: 18px; height: 18px;"></i>
+            </div>
+            <div>
+              <div style="font-size: 0.84rem; font-weight: 700; color: #92400e;">
+                Incidente Inédito Detectado (Sem Histórico)! Chamado Aberto: <span id="unmapped-ticket-id">#GLPI-9102</span>
+              </div>
+              <div style="font-size: 0.76rem; color: #78350f;" id="unmapped-incident-desc">
+                Assinatura: <code>RedisConnectionPoolExhausted</code> em <strong>targeting-service</strong>. Cadastre uma categoria para automatizar a próxima ocorrência!
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-warning" onclick="prefillCategoryFromUnmapped()">
+            <i data-lucide="plus-circle" style="width: 14px; height: 14px;"></i>
+            <span>Cadastrar Tratativa Automática</span>
+          </button>
+        </div>
+
+        <!-- 1.1 CARDS SUPERIORES: Saúde do Cluster | CPU do Cluster | Memória RAM | Nº de Incidentes -->
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">
+              <span>Saúde do Cluster</span>
+              <i data-lucide="check-circle" style="width: 15px; height: 15px; color: #16a34a;"></i>
+            </div>
+            <div class="metric-value" style="color: #16a34a;" id="cluster-status">5 / 5 Pods</div>
+            <div style="font-size: 0.72rem; color: var(--muted-foreground);">GitOps Sync: Sincronizado</div>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-label">
+              <span>CPU do Cluster</span>
+              <i data-lucide="cpu" style="width: 15px; height: 15px; color: var(--action);"></i>
+            </div>
+            <div class="metric-value" id="val-cpu">31%</div>
+            <div style="font-size: 0.72rem; color: var(--muted-foreground);">Limiar saudável: &lt; 80%</div>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-label">
+              <span>Memória RAM</span>
+              <i data-lucide="database" style="width: 15px; height: 15px; color: var(--action);"></i>
+            </div>
+            <div class="metric-value" id="val-ram">46%</div>
+            <div style="font-size: 0.72rem; color: var(--muted-foreground);">Limiar saudável: &lt; 85%</div>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-label">
+              <span>Nº de Incidentes</span>
+              <i data-lucide="alert-triangle" style="width: 15px; height: 15px; color: #d97706;"></i>
+            </div>
+            <div class="metric-value" id="val-incidents-count" style="color: var(--action);">2</div>
+            <div style="font-size: 0.72rem; color: var(--muted-foreground);">Monitorados Hoje via OTel</div>
+          </div>
+        </div>
+
+        <!-- 1.4: TEAMS & TELEGRAM (100%), GLPI HELPDESK (TICKETS) E n8n ➔ GITOPS (SELF-HEALING) -->
+        <div class="triple-grid">
+          <!-- COLUNA 1: TEAMS & TELEGRAM (100%) -->
+          <div class="card">
+            <div class="card-header" style="background: #f8fafc;">
+              <div class="card-title">
+                <i data-lucide="message-square" style="width: 15px; height: 15px; color: #4f46e5;"></i>
+                Teams & Telegram (100%)
+              </div>
+              <span class="badge badge-blue">Omnichannel</span>
+            </div>
+            <div class="card-body" id="dash-feed-teams" style="display: flex; flex-direction: column; gap: 0.6rem; max-height: 220px; overflow-y: auto;"></div>
+          </div>
+
+          <!-- COLUNA 2: GLPI HELPDESK (TICKETS) -->
+          <div class="card">
+            <div class="card-header" style="background: #f8fafc;">
+              <div class="card-title">
+                <i data-lucide="ticket" style="width: 15px; height: 15px; color: #d97706;"></i>
+                GLPI Helpdesk (Tickets)
+              </div>
+              <span class="badge badge-warning">Inéditos ou Tag=Sim</span>
+            </div>
+            <div class="card-body" id="dash-feed-glpi" style="display: flex; flex-direction: column; gap: 0.6rem; max-height: 220px; overflow-y: auto;"></div>
+          </div>
+
+          <!-- COLUNA 3: n8n ➔ GitOps (Self-Healing) -->
+          <div class="card">
+            <div class="card-header" style="background: #f8fafc;">
+              <div class="card-title">
+                <i data-lucide="git-pull-request" style="width: 15px; height: 15px; color: #16a34a;"></i>
+                n8n ➔ GitOps (Self-Healing)
+              </div>
+              <span class="badge badge-success">GitHub Actions</span>
+            </div>
+            <div class="card-body" id="dash-feed-gha" style="display: flex; flex-direction: column; gap: 0.6rem; max-height: 220px; overflow-y: auto;"></div>
+          </div>
+        </div>
+
+        <!-- 1.2 & 1.3 POR ÚLTIMO NO DASHBOARD: 5 MICROSSERVIÇOS COMPACTO + LOG OTLP AUMENTADO -->
+        <div class="bottom-otel-grid">
+          
+          <!-- 1.2: 5 Microsserviços Kubernetes (Telemetria via OTel) - Compacto -->
+          <div class="card" style="display: flex; flex-direction: column;">
+            <div class="card-header" style="padding: 0.45rem 0.85rem;">
+              <div class="card-title" style="font-size: 0.82rem;">
+                <i data-lucide="boxes" style="width: 14px; height: 14px; color: var(--action);"></i>
+                5 Microsserviços Kubernetes (Telemetria via OTel)
+              </div>
+              <span class="badge badge-success" style="font-size: 0.65rem;">OTLP Ativo</span>
+            </div>
+            <div class="card-body" style="padding: 0;">
+              <table class="compact-ms-table">
+                <thead>
+                  <tr>
+                    <th>Microsserviço</th>
+                    <th>Status</th>
+                    <th>Latência</th>
+                    <th>Taxa Req</th>
+                    <th>Trace</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>1. auth-service</strong></td>
+                    <td><span class="badge badge-success" style="padding: 1px 6px; font-size: 0.65rem;">Saudável</span></td>
+                    <td>18ms</td>
+                    <td>42 req/s</td>
+                    <td><button class="btn btn-secondary btn-icon-sm" onclick="viewTrace('auth-service', 18)">Trace</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>2. flag-service</strong></td>
+                    <td><span class="badge badge-success" style="padding: 1px 6px; font-size: 0.65rem;">Saudável</span></td>
+                    <td>12ms</td>
+                    <td>65 req/s</td>
+                    <td><button class="btn btn-secondary btn-icon-sm" onclick="viewTrace('flag-service', 12)">Trace</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>3. targeting-service</strong></td>
+                    <td><span class="badge badge-success" id="status-targeting" style="padding: 1px 6px; font-size: 0.65rem;">Saudável</span></td>
+                    <td>27ms</td>
+                    <td>31 req/s</td>
+                    <td><button class="btn btn-secondary btn-icon-sm" onclick="viewTrace('targeting-service', 27)">Trace</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>4. evaluation-service</strong></td>
+                    <td><span class="badge badge-success" id="status-evaluation" style="padding: 1px 6px; font-size: 0.65rem;">Saudável</span></td>
+                    <td>9ms</td>
+                    <td>110 req/s</td>
+                    <td><button class="btn btn-secondary btn-icon-sm" onclick="viewTrace('evaluation-service', 9)">Trace</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>5. analytics-service</strong></td>
+                    <td><span class="badge badge-success" style="padding: 1px 6px; font-size: 0.65rem;">Saudável</span></td>
+                    <td>44ms</td>
+                    <td>26 req/s</td>
+                    <td><button class="btn btn-secondary btn-icon-sm" onclick="viewTrace('analytics-service', 44)">Trace</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 1.3: LOG DO OTLP AUMENTADO (Fundo Roxo Escuro, Sem Título) -->
+          <div class="card" style="display: flex; flex-direction: column;">
+            <div class="card-body" style="padding: 0.75rem; flex: 1; display: flex; flex-direction: column;">
+              <div class="terminal-box" id="live-logs-stream">
+                <div class="log-line">
+                  <span class="log-time">[10:36:01]</span>
+                  <span class="log-tag-info">OTLP</span>
+                  <span class="log-msg">Gateway OTLP conectado. Recebendo métricas, logs e traces dos 5 microsserviços.</span>
+                </div>
+                <div class="log-line">
+                  <span class="log-time">[10:36:08]</span>
+                  <span class="log-tag-info">ENGINE</span>
+                  <span class="log-msg">Motor de Correlação ativo: comparando incidentes de hoje com o histórico.</span>
+                </div>
+                <div class="log-line">
+                  <span class="log-time">[10:36:14]</span>
+                  <span class="log-tag-info">GITOPS</span>
+                  <span class="log-msg">n8n conectado ao repositório GitOps e GitHub Actions para Self-Healing.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- 2) CATEGORIAS DE INCIDENTE (COM EDITAR, EXCLUIR, OCORRÊNCIA       -->
+      <!--    CUSTOMIZÁVEL E REPOSITÓRIO RECOLHIDO POR PADRÃO)               -->
+      <!-- ================================================================= -->
+      <div class="view-container" id="view-categories" style="display: none;">
+
+        <!-- BARRA DE TOPO DA ABA COM BOTÃO PARA ABRIR/RECOLHER O CARD DE REPOSITÓRIO -->
+        <div style="display: flex; align-items: center; justify-content: space-between; background: white; padding: 0.75rem 1rem; border-radius: var(--radius); border: 1px solid var(--border);">
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <i data-lucide="github" style="width: 18px; height: 18px; color: var(--action);"></i>
+            <span style="font-size: 0.85rem; font-weight: 600;">Deseja descobrir a linguagem dos 5 microsserviços e importar categorias iniciais?</span>
+          </div>
+          <button class="btn btn-primary" onclick="toggleRepoDiscoveryCard()" id="btn-toggle-repo-card">
+            <i data-lucide="folder-git-2" style="width: 15px; height: 15px;"></i>
+            <span>Pré-cadastrar categorias via repositório</span>
+          </button>
+        </div>
+
+        <!-- 2.2: CARD PARA ANALISAR O REPOSITÓRIO (INICIA RECOLHIDO / OCULTO) -->
+        <div class="card" id="repo-discovery-card" style="display: none; border-color: #c4b5fd; background: linear-gradient(to right, #ffffff, #faf5ff);">
+          <div class="card-header">
+            <div class="card-title">
+              <i data-lucide="sparkles" style="width: 16px; height: 16px; color: var(--action);"></i>
+              Auto-Discovery GitHub & Manifesto de Orquestração (<code>togglemaster-catalog.yml</code>)
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span class="badge badge-purple" id="discovery-status-badge">Pronto para Escanear</span>
+              <button class="btn btn-secondary btn-icon-sm" onclick="toggleRepoDiscoveryCard()">Recolher</button>
+            </div>
+          </div>
+          <div class="card-body" style="display: flex; flex-direction: column; gap: 0.85rem;">
+            <div style="display: grid; grid-template-columns: 2fr 1fr auto; gap: 0.75rem; align-items: end;">
+              <div class="form-group">
+                <label class="form-label">URL Pública do Repositório GitHub ou Manifesto YAML</label>
+                <input type="text" id="github-discovery-url" class="form-input" value="https://github.com/fiap-tech-challenge/togglemaster-k8s/blob/main/togglemaster-catalog.yml">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Modo de Leitura</label>
+                <select id="github-discovery-mode" class="form-select">
+                  <option value="yaml">Ler togglemaster-catalog.yml / Compose</option>
+                  <option value="api">GitHub API (/languages + Dockerfile)</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" style="height: 36px;" onclick="runGithubDiscovery()">
+                <i data-lucide="download-cloud" style="width: 15px; height: 15px;"></i>
+                <span>Escanear & Importar Agora</span>
+              </button>
+            </div>
+
+            <!-- RESULTADO DAS LINGUAGENS DETECTADAS -->
+            <div id="discovered-languages-box" style="display: none; padding-top: 0.4rem;">
+              <div style="font-size: 0.76rem; font-weight: 700; color: var(--action); margin-bottom: 0.45rem;">
+                Linguagens Detectadas nos 5 Microsserviços (Categorias Pré-Cadastradas na Tabela!):
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem;">
+                <div style="background: white; border: 1px solid var(--border); padding: 0.5rem; border-radius: 6px; font-size: 0.73rem;">
+                  <strong>1. auth-service</strong><br><span class="badge badge-blue">Python (FastAPI)</span>
+                </div>
+                <div style="background: white; border: 1px solid var(--border); padding: 0.5rem; border-radius: 6px; font-size: 0.73rem;">
+                  <strong>2. flag-service</strong><br><span class="badge badge-blue">Python + Redis</span>
+                </div>
+                <div style="background: white; border: 1px solid var(--border); padding: 0.5rem; border-radius: 6px; font-size: 0.73rem;">
+                  <strong>3. targeting-service</strong><br><span class="badge badge-success">Go (Golang 1.22)</span>
+                </div>
+                <div style="background: white; border: 1px solid var(--border); padding: 0.5rem; border-radius: 6px; font-size: 0.73rem;">
+                  <strong>4. evaluation-service</strong><br><span class="badge badge-warning">Node.js / Go</span>
+                </div>
+                <div style="background: white; border: 1px solid var(--border); padding: 0.5rem; border-radius: 6px; font-size: 0.73rem;">
+                  <strong>5. analytics-service</strong><br><span class="badge badge-purple">Python + SQS</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          
+          <!-- FORMULÁRIO DE CADASTRO / EDIÇÃO DE CATEGORIA (COM OCORRÊNCIA CUSTOMIZÁVEL) -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <i data-lucide="edit-3" style="width: 16px; height: 16px; color: var(--action);"></i>
+                <span id="form-cat-title">Cadastrar Nova Categoria de Incidente</span>
+              </div>
+              <span class="badge badge-purple" id="form-cat-mode-badge">Modo Criação</span>
+            </div>
+            <div class="card-body" style="display: flex; flex-direction: column; gap: 0.85rem;">
+              <input type="hidden" id="edit-cat-id" value="">
+
+              <div class="form-group">
+                <label class="form-label">Nome da Categoria do Incidente</label>
+                <input type="text" id="cat-name" class="form-input" value="Pico de Tráfego / Saturação de CPU" placeholder="Ex: Saturação do Pool Redis">
+              </div>
+
+              <div class="aws-fields">
+                <div class="form-group">
+                  <label class="form-label">Assinatura Técnica (Erro/Métrica no OTel)</label>
+                  <input type="text" id="cat-signature" class="form-input" value="HighTrafficRate_RPS_200" placeholder="Ex: RedisConnectionPoolExhausted">
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Microsserviço Alvo (K8s)</label>
+                  <select id="cat-service" class="form-select">
+                    <option value="auth-service">1. auth-service</option>
+                    <option value="flag-service">2. flag-service</option>
+                    <option value="targeting-service">3. targeting-service</option>
+                    <option value="evaluation-service" selected>4. evaluation-service</option>
+                    <option value="analytics-service">5. analytics-service</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- OCORRÊNCIA / RECORRÊNCIA 100% CUSTOMIZÁVEL -->
+              <div style="background: #fafafa; border: 1px solid var(--border); padding: 0.75rem; border-radius: 6px; display: flex; flex-direction: column; gap: 0.6rem;">
+                <div style="font-size: 0.78rem; font-weight: 700; color: var(--action);">
+                  Regra de Ocorrência / Recorrência Customizável:
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 0.6rem;">
+                  <div class="form-group">
+                    <label class="form-label">Qtd. Ocorrências</label>
+                    <input type="number" id="cat-occ-count" class="form-input" value="2" min="1" oninput="syncCustomRecurrenceText()">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Janela de Tempo</label>
+                    <select id="cat-occ-window" class="form-select" onchange="syncCustomRecurrenceText()">
+                      <option value="em dias seguidos (Ontem e Hoje)" selected>Dias seguidos (Ontem e Hoje)</option>
+                      <option value="nas últimas 24 horas">Nas últimas 24 horas</option>
+                      <option value="nos últimos 15 minutos">Nos últimos 15 minutos</option>
+                      <option value="na 1ª ocorrência (Imediato)">Imediato (1ª ocorrência)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Descrição Customizada (Livre)</label>
+                    <input type="text" id="cat-recurrence" class="form-input" value=">= 2x em dias seguidos (Ontem e Hoje)" placeholder="Digite a regra...">
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Comando Self-Healing (n8n ➔ GitOps / GitHub Actions)</label>
+                <select id="cat-selfhealing" class="form-select">
+                  <option value="scale-service.yml" selected>n8n aciona scale-service.yml (Auto-Scale Pods)</option>
+                  <option value="restart-workload.yml">n8n aciona restart-workload.yml (Rollout Restart)</option>
+                  <option value="recycle-pool.yml">n8n aciona recycle-pool.yml (Reciclar Conexões)</option>
+                  <option value="none">Sem Self-Healing (Requer Análise Humana)</option>
+                </select>
+              </div>
+
+              <div class="toggle-card">
+                <div>
+                  <div style="font-size: 0.82rem; font-weight: 700; color: var(--foreground);">
+                    Tag da Categoria: Abrir Chamado no GLPI quando enquadrar? (<code>create_ticket</code>)
+                  </div>
+                  <div style="font-size: 0.73rem; color: var(--muted-foreground);">
+                    Define se o n8n deve abrir ticket no GLPI além de avisar no Teams/Telegram.
+                  </div>
+                </div>
+                <select id="cat-create-ticket" class="form-select" style="width: 190px; font-weight: 600;">
+                  <option value="false" selected>NÃO (Só Self-Healing + Teams)</option>
+                  <option value="true">SIM (Abrir Ticket GLPI + Teams)</option>
+                </select>
+              </div>
+
+              <div style="display: flex; gap: 0.5rem;">
+                <button class="btn btn-primary" style="flex: 1; padding: 0.6rem;" onclick="saveCategoryRule()" id="btn-save-cat">
+                  <i data-lucide="save" style="width: 15px; height: 15px;"></i>
+                  <span>Salvar Categoria</span>
+                </button>
+                <button class="btn btn-secondary" id="btn-cancel-edit" style="display: none;" onclick="cancelCategoryEdit()">
+                  Cancelar Edição
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- CATÁLOGO DE CATEGORIAS COM BOTÕES DE EDITAR E EXCLUIR -->
+          <div class="card" style="display: flex; flex-direction: column;">
+            <div class="card-header">
+              <div class="card-title">
+                <i data-lucide="shield-check" style="width: 16px; height: 16px; color: var(--action);"></i>
+                Categorias Cadastradas (Editar / Excluir)
+              </div>
+              <span class="badge badge-success" id="cat-table-badge">3 Categorias</span>
+            </div>
+            <div class="card-body" style="padding: 0; flex: 1;">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Categoria & Assinatura</th>
+                    <th>Serviço</th>
+                    <th>Ocorrência Customizada</th>
+                    <th>Tratativa n8n</th>
+                    <th style="text-align: right;">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="categories-tbody">
+                  <!-- Populado via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- 3) ANÁLISES (RENOMEADO DE ANÁLISE ONTEM VS HOJE)                  -->
+      <!-- ================================================================= -->
+      <div class="view-container" id="view-correlation" style="display: none;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <i data-lucide="history" style="width: 16px; height: 16px; color: var(--action);"></i>
+              Análises de Correlação Histórica (Comparação de Incidentes & Enquadramento)
+            </div>
+            <button class="btn btn-primary" onclick="openSimulatorModal()">
+              <i data-lucide="zap" style="width: 14px; height: 14px;"></i>
+              Simular Incidente (Novo vs Conhecido)
+            </button>
+          </div>
+          <div class="card-body" style="padding: 0;">
+            <table class="custom-table">
+              <thead>
+                <tr>
+                  <th>Data/Hora</th>
+                  <th>Serviço & Assinatura</th>
+                  <th>Histórico Anterior (Ontem)</th>
+                  <th>Status da Categoria</th>
+                  <th>Decisão Tomada pelo Dashboard ➔ n8n</th>
+                </tr>
+              </thead>
+              <tbody id="correlation-tbody">
+                <!-- Populado via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- 4) RECEPTOR N8N                                                   -->
+      <!-- ================================================================= -->
+      <div class="view-container" id="view-pipeline" style="display: none;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <i data-lucide="workflow" style="width: 16px; height: 16px; color: var(--action);"></i>
+              Receptor n8n: Orquestração GitOps, GLPI Helpdesk e Teams/Telegram
+            </div>
+            <span class="badge badge-success">Webhook Ativo: http://localhost:5678/webhook/alerts</span>
+          </div>
+          <div class="card-body" style="font-size: 0.84rem; color: var(--muted-foreground); line-height: 1.5;">
+            O <strong>n8n</strong> recebe o payload avaliado pelo Dashboard, detém as credenciais seguras e executa os disparos para o <strong>GitOps / GitHub Actions</strong> (Self-Healing), <strong>GLPI REST API</strong> (abertura de tickets) e notificações em tempo real no <strong>Microsoft Teams</strong> e <strong>Telegram</strong>.
+          </div>
+        </div>
+
+        <div class="triple-grid">
+          <div class="card">
+            <div class="card-header" style="background: #f8fafc;">
+              <div class="card-title">
+                <i data-lucide="message-square" style="width: 15px; height: 15px; color: #4f46e5;"></i>
+                Teams & Telegram (100%)
+              </div>
+              <span class="badge badge-blue">Omnichannel</span>
+            </div>
+            <div class="card-body" id="feed-teams" style="display: flex; flex-direction: column; gap: 0.65rem; max-height: 400px; overflow-y: auto;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header" style="background: #f8fafc;">
+              <div class="card-title">
+                <i data-lucide="ticket" style="width: 15px; height: 15px; color: #d97706;"></i>
+                GLPI Helpdesk (Tickets)
+              </div>
+              <span class="badge badge-warning">Inéditos ou Tag=Sim</span>
+            </div>
+            <div class="card-body" id="feed-glpi" style="display: flex; flex-direction: column; gap: 0.65rem; max-height: 400px; overflow-y: auto;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header" style="background: #f8fafc;">
+              <div class="card-title">
+                <i data-lucide="git-pull-request" style="width: 15px; height: 15px; color: #16a34a;"></i>
+                n8n ➔ GitOps (Self-Healing)
+              </div>
+              <span class="badge badge-success">GitHub Actions</span>
+            </div>
+            <div class="card-body" id="feed-gha" style="display: flex; flex-direction: column; gap: 0.65rem; max-height: 400px; overflow-y: auto;"></div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL: SIMULADOR DE CHEGADA DE INCIDENTE                                -->
+  <!-- ======================================================================= -->
+  <div class="modal-backdrop" id="simulator-modal">
+    <div class="modal-content">
+      <div class="card-header">
+        <div class="card-title">
+          <i data-lucide="zap" style="width: 16px; height: 16px; color: #dc2626;"></i>
+          Simular Chegada de Incidente via OpenTelemetry
+        </div>
+        <button onclick="closeSimulatorModal()" style="border: none; background: transparent; cursor: pointer;">
+          <i data-lucide="x" style="width: 18px; height: 18px;"></i>
+        </button>
+      </div>
+      <div class="card-body" style="display: flex; flex-direction: column; gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label">Escolha o Cenário de Teste:</label>
+          <select id="sim-scenario" class="form-select">
+            <option value="known_recurring">
+              CENÁRIO A (Recorrente): Aconteceu Ontem e Repetiu Hoje (evaluation-service: HighTrafficRate_RPS_200) ➔ Segue Tratativa Automática
+            </option>
+            <option value="unknown_new" selected>
+              CENÁRIO B (Inédito / Sem Histórico): Erro Novo em targeting-service (RedisConnectionPoolExhausted) ➔ Abre Chamado GLPI Sempre + Pede Cadastro
+            </option>
+          </select>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button class="btn btn-secondary" onclick="closeSimulatorModal()">Cancelar</button>
+          <button class="btn btn-primary" onclick="runIncidentSimulation()">Injetar Incidente Agora</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: LIMIARES DE ALERTA -->
+  <div class="modal-backdrop" id="threshold-modal">
+    <div class="modal-content">
+      <div class="card-header">
+        <div class="card-title">
+          <i data-lucide="sliders" style="width: 16px; height: 16px; color: var(--action);"></i>
+          Configurar Valores Saudáveis e de Alerta do Dashboard
+        </div>
+        <button onclick="closeThresholdModal()" style="border: none; background: transparent; cursor: pointer;">
+          <i data-lucide="x" style="width: 18px; height: 18px;"></i>
+        </button>
+      </div>
+      <div class="card-body" style="display: flex; flex-direction: column; gap: 0.85rem;">
+        <div class="aws-fields">
+          <div class="form-group">
+            <label class="form-label">CPU Saudável Máx (%)</label>
+            <input type="number" class="form-input" value="70">
+          </div>
+          <div class="form-group">
+            <label class="form-label">CPU Crítico / Alerta (%)</label>
+            <input type="number" class="form-input" value="85">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Memória RAM Saudável Máx (%)</label>
+            <input type="number" class="form-input" value="75">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Memória RAM Alerta (%)</label>
+            <input type="number" class="form-input" value="90">
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 0.5rem;">
+          <button class="btn btn-secondary" onclick="closeThresholdModal()">Cancelar</button>
+          <button class="btn btn-primary" onclick="closeThresholdModal()">Salvar Limiares</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TRACE WATERFALL -->
+  <div class="modal-backdrop" id="trace-modal">
+    <div class="modal-content">
+      <div class="card-header">
+        <div class="card-title">
+          <i data-lucide="git-commit" style="width: 16px; height: 16px; color: var(--action);"></i>
+          Trace Distribuído via OpenTelemetry (Grafana Tempo Backend)
+        </div>
+        <button onclick="closeTraceModal()" style="border: none; background: transparent; cursor: pointer;">
+          <i data-lucide="x" style="width: 18px; height: 18px;"></i>
+        </button>
+      </div>
+      <div class="card-body">
+        <div style="margin-bottom: 1rem; font-size: 0.85rem;">
+          <div><strong>Trace ID (W3C):</strong> <code>00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01</code></div>
+          <div><strong>Microsserviço K8s:</strong> <span id="trace-root-service" style="font-weight: 700; color: var(--action);">evaluation-service</span> | <strong>Duração Total:</strong> <span id="trace-duration-val">18ms</span></div>
+        </div>
+        <div class="trace-waterfall">
+          <div>
+            <div style="font-size: 0.75rem; font-weight: 600; margin-bottom: 4px;">HTTP GET /evaluate (evaluation-service)</div>
+            <div class="trace-bar"><div class="trace-fill" style="width: 100%;">100%</div></div>
+          </div>
+          <div style="margin-left: 20px;">
+            <div style="font-size: 0.75rem; font-weight: 600; margin-bottom: 4px;">gRPC CheckToken (auth-service)</div>
+            <div class="trace-bar"><div class="trace-fill" style="width: 30%; background: #0284c7;">30%</div></div>
+          </div>
+          <div style="margin-left: 20px;">
+            <div style="font-size: 0.75rem; font-weight: 600; margin-bottom: 4px;">FetchRules (flag-service -> targeting-service)</div>
+            <div class="trace-bar"><div class="trace-fill" style="width: 50%; background: #16a34a;">50%</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedEnvType = 'onprem';
+    let activeConnectionInfo = {
+      type: 'On-Premises K8s',
+      cluster: 'k8s-onprem-homelab',
+      otelEndpoint: 'http://otel-collector.local:4318',
+      datadogEnabled: true,
+      datadogSite: 'datadoghq.com'
+    };
+    let isTvMode = false;
+
+    function toggleLoginDatadogFields() {
+      const enabled = document.getElementById('login-dd-toggle').value === 'true';
+      document.getElementById('login-dd-fields').style.display = enabled ? 'grid' : 'none';
+    }
+
+    function toggleRuntimeDatadogExporter() {
+      activeConnectionInfo.datadogEnabled = !activeConnectionInfo.datadogEnabled;
+      updateDatadogExporterUI();
+      if (activeConnectionInfo.datadogEnabled) {
+        appendTerminalLog("OTEL-CONFIG", `Pipeline atualizado: exporters: [prometheus, loki, tempo, datadog] -> Datadog for Education (${activeConnectionInfo.datadogSite}) ATIVADO sem alterar os 5 microsserviços!`, "info");
+      } else {
+        appendTerminalLog("OTEL-CONFIG", `Pipeline atualizado: exporters: [prometheus, loki, tempo] -> Datadog Exporter REMOVIDO. Modo 100% Open-Source ativo!`, "warn");
+      }
+    }
+
+    function updateDatadogExporterUI() {
+      const btn = document.getElementById('top-dd-exporter-btn');
+      const label = document.getElementById('top-dd-exporter-label');
+      if (!btn || !label) return;
+      if (activeConnectionInfo.datadogEnabled) {
+        btn.style.background = '#faf5ff';
+        btn.style.borderColor = '#c4b5fd';
+        btn.style.color = '#6d28d9';
+        label.textContent = `OTel ➔ Datadog Edu: ON (${activeConnectionInfo.datadogSite})`;
+      } else {
+        btn.style.background = '#dcfce7';
+        btn.style.borderColor = '#86efac';
+        btn.style.color = '#15803d';
+        label.textContent = `Modo 100% Open-Source (Datadog OFF)`;
+      }
+    }
+
+    // 1. BASE DE CATEGORIAS (COM SUPORTE A EDITAR, EXCLUIR E OCORRÊNCIA CUSTOMIZÁVEL)
+    let categoriesDB = [
+      {
+        id: "cat-1",
+        name: "Sobrecarga de Requisições no Evaluation",
+        signature: "HighTrafficRate_RPS_200",
+        service: "evaluation-service",
+        recurrence: ">= 2x em dias seguidos (Ontem e Hoje)",
+        self_healing: "scale-service.yml",
+        create_ticket: false
+      },
+      {
+        id: "cat-2",
+        name: "Memory Leak no Worker de Analytics",
+        signature: "ContainerOOMWarning_90",
+        service: "analytics-service",
+        recurrence: ">= 3x nas últimas 24 horas",
+        self_healing: "restart-workload.yml",
+        create_ticket: false
+      },
+      {
+        id: "cat-3",
+        name: "Falha de Migração / Schema SQL",
+        signature: "PostgresMigrationError_DDL",
+        service: "auth-service",
+        recurrence: "1x na 1ª ocorrência (Imediato)",
+        self_healing: "none",
+        create_ticket: true
+      }
+    ];
+
+    // 2. HISTÓRICO DE INCIDENTES E CORRELAÇÃO
+    let correlationHistory = [
+      {
+        datetime: "16/11/2026 09:30",
+        service: "evaluation-service",
+        signature: "HighTrafficRate_RPS_200",
+        yesterday_record: "Sim (Ocorreu em 15/11 às 14:20)",
+        category_matched: "Sobrecarga de Requisições no Evaluation",
+        create_ticket: false,
+        ticket_id: null,
+        self_healing: "scale-service.yml",
+        decision_summary: "Categoria Enquadrada! n8n acionou GitOps (scale-service.yml) + Notificou Teams (Sem Ticket)"
+      },
+      {
+        datetime: "16/11/2026 09:50",
+        service: "auth-service",
+        signature: "PostgresMigrationError_DDL",
+        yesterday_record: "Sim (Ocorreu em 15/11 às 19:10)",
+        category_matched: "Falha de Migração / Schema SQL",
+        create_ticket: true,
+        ticket_id: "#GLPI-8841",
+        self_healing: "none",
+        decision_summary: "Categoria Crítica! n8n abriu Ticket #GLPI-8841 + Notificou Teams"
+      }
+    ];
+
+    let pendingUnmappedIncident = null;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      renderAllViews();
+      startLiveSimulation();
+
+      setInterval(() => {
+        const el = document.getElementById('tv-clock');
+        if (el) el.textContent = new Date().toLocaleTimeString('pt-BR');
+      }, 1000);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && isTvMode) toggleTvMode();
+      });
+    });
+
+    // LOGIN E AMBIENTE
+    function selectEnvType(type) {
+      selectedEnvType = type;
+      document.getElementById('opt-onprem').classList.toggle('selected', type === 'onprem');
+      document.getElementById('opt-cloud').classList.toggle('selected', type === 'cloud');
+      document.getElementById('onprem-config-box').style.display = type === 'onprem' ? 'flex' : 'none';
+      document.getElementById('cloud-config-box').style.display = type === 'cloud' ? 'flex' : 'none';
+    }
+
+    function handleLogin() {
+      const ddEnabled = document.getElementById('login-dd-toggle').value === 'true';
+      const ddSite = document.getElementById('login-dd-site').value || 'datadoghq.com';
+
+      if (selectedEnvType === 'onprem') {
+        activeConnectionInfo = {
+          type: 'On-Premises K8s',
+          cluster: document.getElementById('onprem-cluster').value || 'k8s-onprem',
+          otelEndpoint: document.getElementById('onprem-otel').value,
+          datadogEnabled: ddEnabled,
+          datadogSite: ddSite
+        };
+      } else {
+        const region = document.getElementById('aws-region').value;
+        activeConnectionInfo = {
+          type: `Cloud AWS (${region})`,
+          cluster: document.getElementById('aws-eks-cluster').value || 'togglemaster-eks-prod',
+          otelEndpoint: document.getElementById('aws-otel-endpoint').value,
+          datadogEnabled: ddEnabled,
+          datadogSite: ddSite
+        };
+      }
+
+      updateDatadogExporterUI();
+
+      document.getElementById('sidebar-env-name').textContent = activeConnectionInfo.type;
+      document.getElementById('env-badge-top').textContent = `${activeConnectionInfo.type} | Cluster: ${activeConnectionInfo.cluster}`;
+      document.getElementById('tv-env-label').textContent = `PAINEL NOC — ${activeConnectionInfo.type.toUpperCase()} (${activeConnectionInfo.cluster})`;
+
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app-container').style.display = 'flex';
+      lucide.createIcons();
+    }
+
+    function logoutEnv() {
+      document.getElementById('app-container').style.display = 'none';
+      document.getElementById('login-screen').style.display = 'flex';
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.view-container').forEach(v => v.style.display = 'none');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+
+      const target = document.getElementById(`view-${tabId}`);
+      if (target) target.style.display = 'flex';
+
+      const navBtn = document.getElementById(`nav-${tabId}`);
+      if (navBtn) navBtn.classList.add('active');
+
+      const titles = {
+        'dashboard': 'Dashboard',
+        'categories': 'Categorias de Incidente',
+        'correlation': 'Análises',
+        'pipeline': 'Receptor n8n'
+      };
+      document.getElementById('page-title').textContent = titles[tabId] || 'ToggleMaster';
+      lucide.createIcons();
+    }
+
+    // 2.2: RECOLHER / EXPANDIR O CARD DE REPOSITÓRIO
+    function toggleRepoDiscoveryCard() {
+      const card = document.getElementById('repo-discovery-card');
+      if (!card) return;
+      const isHidden = card.style.display === 'none';
+      card.style.display = isHidden ? 'block' : 'none';
+      lucide.createIcons();
+    }
+
+    // SINCRONIZAR OCORRÊNCIA CUSTOMIZÁVEL
+    function syncCustomRecurrenceText() {
+      const count = document.getElementById('cat-occ-count').value || 1;
+      const win = document.getElementById('cat-occ-window').value;
+      document.getElementById('cat-recurrence').value = `>= ${count}x ${win}`;
+    }
+
+    // SALVAR OU ATUALIZAR CATEGORIA (CRIAR / EDITAR)
+    function saveCategoryRule() {
+      const editId = document.getElementById('edit-cat-id').value;
+      const name = document.getElementById('cat-name').value.trim();
+      const signature = document.getElementById('cat-signature').value.trim();
+      const service = document.getElementById('cat-service').value;
+      const recurrence = document.getElementById('cat-recurrence').value.trim();
+      const selfHealing = document.getElementById('cat-selfhealing').value;
+      const createTicket = document.getElementById('cat-create-ticket').value === 'true';
+
+      if (!name || !signature || !recurrence) {
+        alert("Preencha o nome, assinatura e a regra de ocorrência!");
+        return;
+      }
+
+      if (editId) {
+        // Atualizar categoria existente
+        const idx = categoriesDB.findIndex(c => c.id === editId);
+        if (idx !== -1) {
+          categoriesDB[idx] = {
+            id: editId,
+            name,
+            signature,
+            service,
+            recurrence,
+            self_healing: selfHealing,
+            create_ticket: createTicket
+          };
+        }
+        appendTerminalLog("CATEGORIA", `Categoria "${name}" atualizada pelo técnico (Ocorrência: ${recurrence}).`, "info");
+        cancelCategoryEdit();
+      } else {
+        // Criar nova categoria
+        categoriesDB.unshift({
+          id: 'cat-' + Date.now(),
+          name,
+          signature,
+          service,
+          recurrence,
+          self_healing: selfHealing,
+          create_ticket: createTicket
+        });
+        appendTerminalLog("CATEGORIA", `Nova Categoria "${name}" [${signature}] cadastrada (Ocorrência: ${recurrence}).`, "info");
+      }
+
+      // Se resolveu incidente inédito pendente
+      if (pendingUnmappedIncident && pendingUnmappedIncident.signature === signature) {
+        pendingUnmappedIncident = null;
+        document.getElementById('unmapped-incident-banner').style.display = 'none';
+        document.getElementById('pending-cat-badge').style.display = 'none';
+        document.getElementById('status-targeting').className = 'badge badge-success';
+        document.getElementById('status-targeting').textContent = 'Saudável';
+      }
+
+      renderAllViews();
+      lucide.createIcons();
+    }
+
+    // EDITAR CATEGORIA
+    function editCategory(id) {
+      const cat = categoriesDB.find(c => c.id === id);
+      if (!cat) return;
+
+      document.getElementById('edit-cat-id').value = cat.id;
+      document.getElementById('cat-name').value = cat.name;
+      document.getElementById('cat-signature').value = cat.signature;
+      document.getElementById('cat-service').value = cat.service;
+      document.getElementById('cat-recurrence').value = cat.recurrence;
+      document.getElementById('cat-selfhealing').value = cat.self_healing;
+      document.getElementById('cat-create-ticket').value = String(cat.create_ticket);
+
+      document.getElementById('form-cat-title').textContent = `Editando Categoria: ${cat.name}`;
+      const badge = document.getElementById('form-cat-mode-badge');
+      badge.className = 'badge badge-warning';
+      badge.textContent = 'Modo Edição';
+
+      document.getElementById('btn-cancel-edit').style.display = 'inline-flex';
+      lucide.createIcons();
+    }
+
+    function cancelCategoryEdit() {
+      document.getElementById('edit-cat-id').value = '';
+      document.getElementById('form-cat-title').textContent = 'Cadastrar Nova Categoria de Incidente';
+      const badge = document.getElementById('form-cat-mode-badge');
+      badge.className = 'badge badge-purple';
+      badge.textContent = 'Modo Criação';
+      document.getElementById('btn-cancel-edit').style.display = 'none';
+    }
+
+    // EXCLUIR CATEGORIA
+    function deleteCategory(id) {
+      const cat = categoriesDB.find(c => c.id === id);
+      if (!cat) return;
+      categoriesDB = categoriesDB.filter(c => c.id !== id);
+      if (document.getElementById('edit-cat-id').value === id) {
+        cancelCategoryEdit();
+      }
+      appendTerminalLog("CATEGORIA", `Categoria "${cat.name}" excluída pelo técnico.`, "warn");
+      renderAllViews();
+      lucide.createIcons();
+    }
+
+    // AUTO-DISCOVERY GITHUB
+    function runGithubDiscovery() {
+      const autoDiscoveredCategories = [
+        {
+          id: "cat-seed-1",
+          name: "[Python/Postgres] Esgotamento de Pool SQLAlchemy",
+          signature: "SQLAlchemyQueuePoolOverflow",
+          service: "auth-service",
+          recurrence: ">= 2x em dias seguidos (Ontem e Hoje)",
+          self_healing: "recycle-pool.yml",
+          create_ticket: false
+        },
+        {
+          id: "cat-seed-2",
+          name: "[Go/Redis] Vazamento de Goroutines & Timeout Redis",
+          signature: "GoRoutineLeak_RedisTimeout",
+          service: "targeting-service",
+          recurrence: ">= 2x em dias seguidos (Ontem e Hoje)",
+          self_healing: "restart-workload.yml",
+          create_ticket: false
+        },
+        {
+          id: "cat-seed-3",
+          name: "[Python/SQS] Atraso na Fila SQS (Consumer Lag)",
+          signature: "SQSConsumerLag_High",
+          service: "analytics-service",
+          recurrence: ">= 3x nas últimas 24 horas",
+          self_healing: "scale-service.yml",
+          create_ticket: false
+        }
+      ];
+
+      let addedCount = 0;
+      autoDiscoveredCategories.forEach(item => {
+        const exists = categoriesDB.some(c => c.signature === item.signature && c.service === item.service);
+        if (!exists) {
+          categoriesDB.unshift(item);
+          addedCount++;
+        }
+      });
+
+      document.getElementById('discovered-languages-box').style.display = 'block';
+      const badge = document.getElementById('discovery-status-badge');
+      badge.className = 'badge badge-success';
+      badge.textContent = `${addedCount} Categorias Pré-Cadastradas!`;
+
+      appendTerminalLog("GITHUB-DISCOVERY", `Repositório analisado: ${addedCount} Categorias de Incidentes pré-cadastradas!`, "info");
+      renderAllViews();
+      lucide.createIcons();
+    }
+
+    // SIMULAÇÃO DE INCIDENTES
+    function openSimulatorModal() { document.getElementById('simulator-modal').style.display = 'flex'; }
+    function closeSimulatorModal() { document.getElementById('simulator-modal').style.display = 'none'; }
+
+    function runIncidentSimulation() {
+      const scenario = document.getElementById('sim-scenario').value;
+      closeSimulatorModal();
+
+      const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const dateStr = `16/11/2026 ${nowStr}`;
+
+      let service = scenario === 'known_recurring' ? "evaluation-service" : "targeting-service";
+      let signature = scenario === 'known_recurring' ? "HighTrafficRate_RPS_200" : "RedisConnectionPoolExhausted";
+
+      const matchedCat = categoriesDB.find(c => c.signature === signature && c.service === service);
+
+      if (matchedCat) {
+        const ticketId = matchedCat.create_ticket ? `#GLPI-${Math.floor(1000 + Math.random() * 9000)}` : null;
+        let summary = `Enquadrado em "${matchedCat.name}" (${matchedCat.recurrence})! `;
+        if (matchedCat.self_healing !== 'none') summary += `n8n acionou GitOps (${matchedCat.self_healing}) `;
+        summary += matchedCat.create_ticket ? `+ Ticket ${ticketId} + Teams` : `+ Teams (Sem Ticket)`;
+
+        correlationHistory.unshift({
+          datetime: dateStr,
+          service,
+          signature,
+          yesterday_record: `Sim (${matchedCat.recurrence})`,
+          category_matched: matchedCat.name,
+          create_ticket: matchedCat.create_ticket,
+          ticket_id: ticketId,
+          self_healing: matchedCat.self_healing,
+          decision_summary: summary
+        });
+
+        appendTerminalLog("ANÁLISE", `Incidente [${signature}] em ${service} enquadrado na categoria "${matchedCat.name}".`, "info");
+      } else {
+        const ticketId = `#GLPI-${Math.floor(9000 + Math.random() * 999)}`;
+        const summary = `INCIDENTE SEM CATEGORIA! Aberto chamado obrigatório ${ticketId} no GLPI + Alerta para cadastrar tratativa.`;
+
+        correlationHistory.unshift({
+          datetime: dateStr,
+          service,
+          signature,
+          yesterday_record: "Sem categoria cadastrada",
+          category_matched: "NÃO CADASTRADA (Inédito)",
+          create_ticket: true,
+          ticket_id: ticketId,
+          self_healing: "none",
+          decision_summary: summary
+        });
+
+        pendingUnmappedIncident = { service, signature, ticketId };
+
+        document.getElementById('unmapped-ticket-id').textContent = ticketId;
+        document.getElementById('unmapped-incident-desc').innerHTML = `Assinatura inédita: <code>${signature}</code> em <strong>${service}</strong>. Chamado ${ticketId} aberto. Cadastre a categoria para automatizar!`;
+        document.getElementById('unmapped-incident-banner').style.display = 'flex';
+        document.getElementById('pending-cat-badge').style.display = 'inline-flex';
+        document.getElementById('status-targeting').className = 'badge badge-danger';
+        document.getElementById('status-targeting').textContent = 'Alerta';
+
+        appendTerminalLog("INÉDITO", `Incidente novo [${signature}] em ${service}! Chamado ${ticketId} aberto no GLPI.`, "error");
+      }
+
+      renderAllViews();
+      lucide.createIcons();
+    }
+
+    function prefillCategoryFromUnmapped() {
+      cancelCategoryEdit();
+      if (pendingUnmappedIncident) {
+        document.getElementById('cat-name').value = `Saturação de Pool Redis (${pendingUnmappedIncident.service})`;
+        document.getElementById('cat-signature').value = pendingUnmappedIncident.signature;
+        document.getElementById('cat-service').value = pendingUnmappedIncident.service;
+        document.getElementById('cat-recurrence').value = ">= 2x em dias seguidos (Ontem e Hoje)";
+        document.getElementById('cat-selfhealing').value = "recycle-pool.yml";
+        document.getElementById('cat-create-ticket').value = "false";
+      }
+      switchTab('categories');
+    }
+
+    function appendTerminalLog(tag, msg, level) {
+      const logBox = document.getElementById('live-logs-stream');
+      if (!logBox) return;
+      const t = new Date().toLocaleTimeString('pt-BR');
+      const tagClass = level === 'error' ? 'log-tag-error' : (level === 'warn' ? 'log-tag-warn' : 'log-tag-info');
+      const line = document.createElement('div');
+      line.className = 'log-line';
+      line.innerHTML = `<span class="log-time">[${t}]</span><span class="${tagClass}">${tag}</span><span class="log-msg">${msg}</span>`;
+      logBox.appendChild(line);
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function renderAllViews() {
+      // 1.1 Atualizar Card Superior: Nº de Incidentes
+      const incCountEl = document.getElementById('val-incidents-count');
+      if (incCountEl) incCountEl.textContent = String(correlationHistory.length);
+
+      document.getElementById('cat-table-badge').textContent = `${categoriesDB.length} Categorias`;
+
+      // 2. Renderizar Tabela de Categorias com Botões Editar e Excluir
+      const catTbody = document.getElementById('categories-tbody');
+      if (catTbody) {
+        catTbody.innerHTML = categoriesDB.map(c => `
+          <tr>
+            <td>
+              <div style="font-weight: 600;">${c.name}</div>
+              <code style="font-size: 0.72rem; color: var(--action);">${c.signature}</code>
+            </td>
+            <td><strong>${c.service}</strong></td>
+            <td><span class="badge badge-gray">${c.recurrence}</span></td>
+            <td>
+              <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                ${c.self_healing !== 'none' 
+                  ? `<span class="badge badge-success">GitOps: ${c.self_healing}</span>` 
+                  : `<span class="badge badge-gray">Sem Auto-Cura</span>`}
+                ${c.create_ticket 
+                  ? `<span class="badge badge-warning">Abre GLPI</span>` 
+                  : `<span class="badge badge-blue">Só Teams</span>`}
+              </div>
+            </td>
+            <td style="text-align: right; white-space: nowrap;">
+              <button class="btn btn-secondary btn-icon-sm" onclick="editCategory('${c.id}')" title="Editar Categoria">
+                <i data-lucide="pencil" style="width: 12px; height: 12px;"></i> Editar
+              </button>
+              <button class="btn btn-secondary btn-icon-sm" style="color: #dc2626; border-color: #fecaca;" onclick="deleteCategory('${c.id}')" title="Excluir Categoria">
+                <i data-lucide="trash-2" style="width: 12px; height: 12px;"></i> Excluir
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      // 3. Renderizar Tabela de Análises
+      const corrTbody = document.getElementById('correlation-tbody');
+      if (corrTbody) {
+        corrTbody.innerHTML = correlationHistory.map(item => `
+          <tr>
+            <td style="white-space: nowrap; font-size: 0.78rem;">${item.datetime}</td>
+            <td>
+              <strong>${item.service}</strong><br>
+              <code style="font-size: 0.72rem; color: var(--muted-foreground);">${item.signature}</code>
+            </td>
+            <td style="font-size: 0.78rem;">${item.yesterday_record}</td>
+            <td>
+              ${item.category_matched.includes('NÃO CADASTRADA')
+                ? `<span class="badge badge-danger">${item.category_matched}</span>`
+                : `<span class="badge badge-purple">${item.category_matched}</span>`}
+            </td>
+            <td style="font-size: 0.78rem; color: #374151;">${item.decision_summary}</td>
+          </tr>
+        `).join('');
+      }
+
+      // 4. Renderizar Feeds (Tanto no Dashboard 1.4 quanto na aba Receptor n8n)
+      const teamsHtml = correlationHistory.map(ev => `
+        <div class="channel-box teams">
+          <div class="channel-header">
+            <span style="color: #4f46e5;">#noc-k8s-alerts</span>
+            <span style="color: #6b7280;">${ev.datetime}</span>
+          </div>
+          <div style="font-size: 0.78rem; font-weight: 600;">[${ev.service}] ${ev.signature}</div>
+          <div style="font-size: 0.72rem; color: #4b5563;">${ev.decision_summary}</div>
+        </div>
+      `).join('');
+
+      const glpiHtml = correlationHistory.filter(e => e.create_ticket).map(ev => `
+        <div class="channel-box glpi">
+          <div class="channel-header">
+            <span style="color: #b45309;">Chamado ${ev.ticket_id}</span>
+            <span class="badge badge-danger">${ev.category_matched.includes('NÃO') ? 'Inédito' : 'Regra'}</span>
+          </div>
+          <div style="font-size: 0.78rem; font-weight: 600;">${ev.service} — ${ev.signature}</div>
+          <div style="font-size: 0.72rem; color: #4b5563;">${ev.decision_summary}</div>
+        </div>
+      `).join('');
+
+      const ghaHtml = correlationHistory.filter(e => e.self_healing && e.self_healing !== 'none').map(ev => `
+        <div class="channel-box gha">
+          <div class="channel-header">
+            <span style="color: #15803d;">n8n ➔ GitOps: ${ev.self_healing}</span>
+            <span class="badge badge-success">OK</span>
+          </div>
+          <div style="font-size: 0.78rem; font-weight: 600;">Auto-Cura K8s em ${ev.service}</div>
+          <div style="font-size: 0.72rem; color: #4b5563;">Categoria: ${ev.category_matched}</div>
+        </div>
+      `).join('');
+
+      ['dash-feed-teams', 'feed-teams'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = teamsHtml;
+      });
+      ['dash-feed-glpi', 'feed-glpi'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = glpiHtml;
+      });
+      ['dash-feed-gha', 'feed-gha'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = ghaHtml;
+      });
+    }
+
+    function toggleTvMode() {
+      isTvMode = !isTvMode;
+      document.body.classList.toggle('tv-mode', isTvMode);
+      if (isTvMode && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else if (!isTvMode && document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function startLiveSimulation() {
+      const sampleLogs = [
+        "OTLP: Métricas e traces recebidos dos 5 microsserviços K8s.",
+        "ANÁLISES: Comparando eventos de hoje com o banco histórico.",
+        "GITOPS: n8n webhook conectado ao GitHub Actions runner."
+      ];
+
+      setInterval(() => {
+        const cpuEl = document.getElementById('val-cpu');
+        if (cpuEl) cpuEl.textContent = `${Math.floor(29 + Math.random() * 8)}%`;
+        const msg = sampleLogs[Math.floor(Math.random() * sampleLogs.length)];
+        appendTerminalLog("OTLP", msg, "info");
+      }, 4500);
+    }
+
+    function openThresholdModal() { document.getElementById('threshold-modal').style.display = 'flex'; }
+    function closeThresholdModal() { document.getElementById('threshold-modal').style.display = 'none'; }
+    function viewTrace(service, ms) {
+      document.getElementById('trace-root-service').textContent = service;
+      document.getElementById('trace-duration-val').textContent = `${ms}ms`;
+      document.getElementById('trace-modal').style.display = 'flex';
+    }
+    function closeTraceModal() { document.getElementById('trace-modal').style.display = 'none'; }
+  </script>
+</body>
+</html>

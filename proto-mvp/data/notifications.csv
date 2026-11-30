@@ -1,0 +1,5 @@
+id,channel,title,recipient,status,delivered_at
+1,Microsoft Teams,[Self-Healing] api-gateway escalado para 3 pods com sucesso,#noc-incidentes,Entregue,2026-11-13T16:00:20
+2,Telegram,[Self-Healing] api-gateway escalado para 3 pods com sucesso,@NocAlertasBot (ID: -100234),Entregue,2026-11-13T16:00:20
+3,Microsoft Teams,[Chamado GLPI #10492] Incidente Crítico: Esgotamento de Disco PVC,#noc-incidentes,Entregue,2026-11-13T16:05:15
+4,Telegram,[Chamado GLPI #10492] Incidente Crítico: Esgotamento de Disco PVC,@NocAlertasBot (ID: -100234),Entregue,2026-11-13T16:05:15

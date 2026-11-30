@@ -1,0 +1,4 @@
+id,username,action,created_at
+1,admin,Sistema inicializado com dados de teste,2026-11-13 10:00:00
+2,admin,Conectou integracao Prometheus Local,2026-11-13 10:20:00
+3,admin,Conectou integracao Loki Homelab,2026-11-13 10:22:00

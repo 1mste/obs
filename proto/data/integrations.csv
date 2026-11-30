@@ -1,0 +1,3 @@
+id,name,type,endpoint,config_json,secret_encrypted,status,last_checked_at
+1,Prometheus Local,prometheus,http://localhost:9090,"{}",ENC_c2VjcmV0MTIz,connected,2026-11-13 10:20:00
+2,Loki Homelab,loki,http://localhost:3100,"{}",,connected,2026-11-13 10:22:00

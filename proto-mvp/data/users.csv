@@ -1,0 +1,3 @@
+id,username,password_hash,role,status,created_at
+1,admin,8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918,Administrador,ativo,2026-11-13T10:00:00
+2,operador,8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918,NOC Operador,ativo,2026-11-13T10:00:00

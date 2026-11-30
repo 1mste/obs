@@ -1,0 +1,5 @@
+id,incident_title,trigger_type,severity,resolution_type,action_taken,ticket_id,target_service,created_at
+1,Sobrecarga de Tráfego HTTP,RPS > 200,ALERTA,Self-Healing,GitHub Actions: scale-service.yml disparado (1 -> 3 réplicas),N/A,api-gateway,2026-11-13T16:00:15
+2,Conexões Presas no Pool,Timeout > 5s,ALERTA,Self-Healing,GitHub Actions: recycle-pool.yml executado,N/A,order-service,2026-11-13T16:02:40
+3,Esgotamento de Disco PVC,Uso Disco > 95%,CRITICO,Ação Humana,Ticket GLPI gerado automaticamente,#GLPI-10492,postgresql-db,2026-11-13T16:05:10
+4,Corrupção de Schema SQL,DDL Incompatível,CRITICO,Ação Humana,Ticket GLPI gerado automaticamente,#GLPI-10493,customer-service,2026-11-13T16:08:22
